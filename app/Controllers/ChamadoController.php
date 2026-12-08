@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Models\Chamado;
+use InvalidArgumentException;
 
 class ChamadoController
 {
@@ -21,6 +22,24 @@ class ChamadoController
         echo json_encode($lista, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
 
+    public function filtrar(string $status = 'Aberto'): void
+    {
+        $statusDecodificado = rawurldecode($status);
+        header('Content-Type: application/json; charset=utf-8');
+
+        try {
+            $chamadoModel = new Chamado();
+            $chamados = $chamadoModel->listarPorStatus($statusDecodificado);
+            echo json_encode($chamados, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        } catch (InvalidArgumentException $e) {
+            http_response_code(400);
+            echo json_encode(
+                ['erro' => $e->getMessage()],
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+            );
+        }
+    }
+
     public function criar(): void
     {
         echo "<h2>LogiTech Sistemas - Formulário de Novo Chamado</h2>";
@@ -31,4 +50,3 @@ class ChamadoController
         echo "<h2>Detalhes do Chamado Técnico #{$id}</h2>";
     }
 }
-

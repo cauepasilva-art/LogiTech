@@ -1,59 +1,95 @@
-<?php 
+<?php
 declare(strict_types=1);
 
 namespace App\Models;
 
-use Config\Database;
+use InvalidArgumentException;
 use PDO;
 
-class Chamado {
-    private PDO $pdo;
+class Chamado extends BaseModel
+{
+    protected string $tabela = 'chamados';
 
-    public function __construct(){
-        $this->pdo = Database::getConexao();
-    }
-    //busca TODOS os chamados no banco de dados
-    public function listarTodos(): array {
-        $sql = "SELECT * FROM chamados ORDER BY id DESC";
+    private const STATUS_PERMITIDOS = [
+        'Aberto',
+        'Em Andamento',
+        'Concluido',
+    ];
+
+    public function listarTodos(): array
+    {
+        $sql = "SELECT c.*, t.nome AS tecnico_nome, t.especialidade AS tecnico_especialidade
+                FROM {$this->tabela} c
+                LEFT JOIN tecnicos t ON c.tecnico_id = t.id
+                ORDER BY c.id DESC";
         $stmt = $this->pdo->query($sql);
+
         return $stmt->fetchAll();
     }
-    //busca um chamado específico pelo ID
-    public function buscarPorId(int $id): ? array {
-        $sql = "SELECT * FROM chamados WHERE id = :id";
+
+    public function listarPorStatus(string $status): array
+    {
+        if (!in_array($status, self::STATUS_PERMITIDOS, true)) {
+            throw new InvalidArgumentException("Status inválido: {$status}");
+        }
+
+        $sql = "SELECT c.*, t.nome AS tecnico_nome
+                FROM {$this->tabela} c
+                LEFT JOIN tecnicos t ON c.tecnico_id = t.id
+                WHERE c.status = :status
+                ORDER BY c.id DESC";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->bindValue(':status', $status, PDO::PARAM_STR);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    public function criar(
+        string $titulo,
+        string $descricao,
+        string $prioridade = 'Media',
+        ?int $tecnicoId = null
+    ): bool {
+        $sql = "INSERT INTO {$this->tabela} (titulo, descricao, prioridade, status, tecnico_id)
+                VALUES (:titulo, :descricao, :prioridade, 'Aberto', :tecnico_id)";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->bindValue(':titulo', $titulo, PDO::PARAM_STR);
+        $stmt->bindValue(':descricao', $descricao, PDO::PARAM_STR);
+        $stmt->bindValue(':prioridade', $prioridade, PDO::PARAM_STR);
+        $stmt->bindValue(
+            ':tecnico_id',
+            $tecnicoId,
+            $tecnicoId === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+        );
+
+        return $stmt->execute();
+    }
+
+    public function atualizar(
+        int $id,
+        string $titulo,
+        string $descricao,
+        string $prioridade,
+        ?int $tecnicoId = null
+    ): bool {
+        $sql = "UPDATE {$this->tabela}
+                SET titulo = :titulo,
+                    descricao = :descricao,
+                    prioridade = :prioridade,
+                    tecnico_id = :tecnico_id
+                WHERE id = :id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
-        $stmt->execute();
-        $resultado = $stmt->fetch();
-        return $resultado ?: null;
-    }
+        $stmt->bindValue(':titulo', $titulo, PDO::PARAM_STR);
+        $stmt->bindValue(':descricao', $descricao, PDO::PARAM_STR);
+        $stmt->bindValue(':prioridade', $prioridade, PDO::PARAM_STR);
+        $stmt->bindValue(
+            ':tecnico_id',
+            $tecnicoId,
+            $tecnicoId === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+        );
 
-    //Criar um chamado
-    public function criar(string $titulo, string $descricao, string $prioridade = 'Media'): bool {
-        $sql = "INSERT INTO chamados (titulo, descricao, prioridade) VALUES (:titulo, :descricao, :prioridade)";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->bindParam(':titulo', $titulo, PDO::PARAM_STR);
-        $stmt->bindParam(':descricao', $descricao, PDO::PARAM_STR);
-        $stmt->bindParam(':prioridade', $prioridade, PDO::PARAM_STR);
-        return $stmt->execute();
-    }
-
-    //Criar chamado
-    public function atualizar(int $id, string $titulo, string $descricao, string $prioridade): bool {
-        $sql = "UPDATE chamados SET titulo = :titulo, descricao = :descricao, prioridade = :prioridade WHERE id = :id";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->bindParam(':id', $id, PDO::PARAM_INT);
-        $stmt->bindParam(':titulo', $titulo, PDO::PARAM_STR);
-        $stmt->bindParam(':descricao', $descricao, PDO::PARAM_STR);
-        $stmt->bindParam(':prioridade', $prioridade, PDO::PARAM_STR);
-        $stmt->bindParam(':status', $status, PDO::PARAM_INT);
-        return $stmt->execute();
-    }
-
-    public function excluir(int $id): bool {
-        $sql = "DELETE FROM chamados WHERE id = :id";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->bindParam(':id', $id, PDO::PARAM_INT);
         return $stmt->execute();
     }
 }
