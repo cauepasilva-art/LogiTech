@@ -1,0 +1,14 @@
+{
+    "name": "projeto/logitech",
+    "description": "Sistema de chamados com PSR-4 Autoloading",
+    "type": "project",
+    "require": {
+        "php": ">=8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Config\\": "config/"
+        }
+    }
+}
