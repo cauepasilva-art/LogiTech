@@ -18,7 +18,8 @@ class Chamado extends BaseModel
 
     public function listarTodos(): array
     {
-        $sql = "SELECT c.*, t.nome AS tecnico_nome, t.especialidade AS tecnico_especialidade
+        $sql = "SELECT c.id, c.titulo, c.descricao, c.prioridade, c.status, c.tecnico_id,
+                       t.nome AS tecnico_nome, t.especialidade AS tecnico_especialidade
                 FROM {$this->tabela} c
                 LEFT JOIN tecnicos t ON c.tecnico_id = t.id
                 ORDER BY c.id DESC";
@@ -33,7 +34,8 @@ class Chamado extends BaseModel
             throw new InvalidArgumentException("Status inválido: {$status}");
         }
 
-        $sql = "SELECT c.*, t.nome AS tecnico_nome
+        $sql = "SELECT c.id, c.titulo, c.descricao, c.prioridade, c.status, c.tecnico_id,
+                       t.nome AS tecnico_nome
                 FROM {$this->tabela} c
                 LEFT JOIN tecnicos t ON c.tecnico_id = t.id
                 WHERE c.status = :status
@@ -71,12 +73,14 @@ class Chamado extends BaseModel
         string $titulo,
         string $descricao,
         string $prioridade,
+        string $status,
         ?int $tecnicoId = null
     ): bool {
         $sql = "UPDATE {$this->tabela}
                 SET titulo = :titulo,
                     descricao = :descricao,
                     prioridade = :prioridade,
+                    status = :status,
                     tecnico_id = :tecnico_id
                 WHERE id = :id";
         $stmt = $this->pdo->prepare($sql);
@@ -84,6 +88,7 @@ class Chamado extends BaseModel
         $stmt->bindValue(':titulo', $titulo, PDO::PARAM_STR);
         $stmt->bindValue(':descricao', $descricao, PDO::PARAM_STR);
         $stmt->bindValue(':prioridade', $prioridade, PDO::PARAM_STR);
+        $stmt->bindValue(':status', $status, PDO::PARAM_STR);
         $stmt->bindValue(
             ':tecnico_id',
             $tecnicoId,
