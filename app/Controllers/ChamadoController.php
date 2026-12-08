@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Models\Chamado;
-use InvalidArgumentException;
 
 class ChamadoController extends BaseController
 {
@@ -40,61 +39,22 @@ class ChamadoController extends BaseController
 
     public function index(): void
     {
-        $chamados = $this->chamadoModel->listarTodos();
+        $filtroStatus = $_GET['status'] ?? null;
+        $chamados = $filtroStatus
+            ? $this->chamadoModel->listarPorStatus((string) $filtroStatus)
+            : $this->chamadoModel->listarTodos();
+
         $mensagem = $_SESSION['flash_mensagem'] ?? null;
         $erros = $_SESSION['flash_erros'] ?? [];
         unset($_SESSION['flash_mensagem'], $_SESSION['flash_erros']);
 
-        $viewPath = __DIR__ . '/../Views/chamados/index.php';
-        if (file_exists($viewPath)) {
-            $this->render('chamados/index', [
-                'tituloPagina' => 'Listagem de Chamados',
-                'chamados' => $chamados,
-                'mensagem' => $mensagem,
-                'erros' => $erros,
-            ]);
-            return;
-        }
-
-        if ($mensagem !== null) {
-            echo "<p><strong>" . htmlspecialchars((string) $mensagem, ENT_QUOTES, 'UTF-8') . "</strong></p>";
-        }
-
-        foreach ($erros as $erro) {
-            echo "<p>" . htmlspecialchars((string) $erro, ENT_QUOTES, 'UTF-8') . "</p>";
-        }
-
-        echo "<h2>LogiTech Sistemas - Listagem de Chamados</h2>";
-        echo "<p>Total de chamados: " . count($chamados) . "</p>";
-    }
-
-    public function listar(): void
-    {
-        $chamados = $this->chamadoModel->listarTodos();
-        $this->jsonResponse([
-            'sucesso' => true,
-            'total' => count($chamados),
-            'dados' => $chamados,
-        ], 200);
-    }
-
-    public function filtrar(string $status = 'Aberto'): void
-    {
-        $statusDecodificado = rawurldecode($status);
-
-        try {
-            $chamados = $this->chamadoModel->listarPorStatus($statusDecodificado);
-            $this->jsonResponse([
-                'sucesso' => true,
-                'total' => count($chamados),
-                'dados' => $chamados,
-            ], 200);
-        } catch (InvalidArgumentException $e) {
-            $this->jsonResponse([
-                'sucesso' => false,
-                'erro' => $e->getMessage(),
-            ], 400);
-        }
+        $this->render('chamados/listar', [
+            'tituloPagina' => 'Listagem de Chamados',
+            'chamados' => $chamados,
+            'filtroAtivo' => $filtroStatus ?: 'Todos',
+            'mensagem' => $mensagem,
+            'erros' => $erros,
+        ]);
     }
 
     public function criar(): void
@@ -103,40 +63,35 @@ class ChamadoController extends BaseController
         $erros = $_SESSION['flash_erros'] ?? [];
         unset($_SESSION['flash_mensagem'], $_SESSION['flash_erros']);
 
-        $viewPath = __DIR__ . '/../Views/chamados/criar.php';
-        if (file_exists($viewPath)) {
-            $this->render('chamados/criar', [
-                'tituloPagina' => 'Novo Chamado',
-                'mensagem' => $mensagem,
-                'erros' => $erros,
-            ]);
-            return;
-        }
-
-        echo "<h2>LogiTech Sistemas - Formulário de Novo Chamado</h2>";
+        $this->render('chamados/criar', [
+            'tituloPagina' => 'Novo Chamado',
+            'mensagem' => $mensagem,
+            'erros' => $erros,
+        ]);
     }
 
-    public function exibir(string $id = '0'): void
+    public function salvar(): void
     {
-        $idInt = (int) $id;
-        $chamado = $this->chamadoModel->buscarPorId($idInt);
-
-        if (!$chamado) {
-            $_SESSION['flash_mensagem'] = 'Chamado técnico não encontrado.';
-            $this->redirecionar('?url=chamado/index');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit('Método HTTP não permitido.');
         }
 
-        $viewPath = __DIR__ . '/../Views/chamados/exibir.php';
-        if (file_exists($viewPath)) {
-            $this->render('chamados/exibir', [
-                'tituloPagina' => "Chamado #{$idInt}",
-                'chamado' => $chamado,
-            ]);
-            return;
+        $this->validarCsrf();
+
+        $titulo = trim((string) ($_POST['titulo'] ?? ''));
+        $descricao = trim((string) ($_POST['descricao'] ?? ''));
+        $prioridade = trim((string) ($_POST['prioridade'] ?? 'Media'));
+
+        $erros = $this->validarDadosChamado($titulo, $descricao, $prioridade);
+        if (!empty($erros)) {
+            $_SESSION['flash_erros'] = $erros;
+            $this->redirecionar('?url=chamado/criar');
         }
 
-        echo "<h2>Detalhes do Chamado Técnico #{$idInt}</h2>";
-        echo "<p>Título: " . htmlspecialchars((string) ($chamado['titulo'] ?? ''), ENT_QUOTES, 'UTF-8') . "</p>";
+        $this->chamadoModel->criar($titulo, $descricao, $prioridade);
+        $_SESSION['flash_mensagem'] = 'Chamado criado com sucesso!';
+        $this->redirecionar('?url=chamado/index');
     }
 
     public function editar(string $id = '0'): void
@@ -152,23 +107,11 @@ class ChamadoController extends BaseController
         $erros = $_SESSION['flash_erros'] ?? [];
         unset($_SESSION['flash_erros']);
 
-        $viewPath = __DIR__ . '/../Views/chamados/editar.php';
-        if (file_exists($viewPath)) {
-            $this->render('chamados/editar', [
-                'tituloPagina' => "Editar Chamado #{$idInt}",
-                'chamado' => $chamado,
-                'erros' => $erros,
-            ]);
-            return;
-        }
-
-        foreach ($erros as $erro) {
-            echo "<p>" . htmlspecialchars((string) $erro, ENT_QUOTES, 'UTF-8') . "</p>";
-        }
-
-        echo "<h2>Editar Chamado #{$idInt}</h2>";
-        echo "<p>Título: " . htmlspecialchars((string) ($chamado['titulo'] ?? ''), ENT_QUOTES, 'UTF-8') . "</p>";
-        echo "<p>Status: " . htmlspecialchars((string) ($chamado['status'] ?? ''), ENT_QUOTES, 'UTF-8') . "</p>";
+        $this->render('chamados/editar', [
+            'tituloPagina' => "Editar Chamado #{$idInt}",
+            'chamado' => $chamado,
+            'erros' => $erros,
+        ]);
     }
 
     public function atualizar(): void
@@ -177,6 +120,8 @@ class ChamadoController extends BaseController
             http_response_code(405);
             exit('Método HTTP não permitido.');
         }
+
+        $this->validarCsrf();
 
         $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
         $titulo = trim((string) ($_POST['titulo'] ?? ''));
@@ -190,12 +135,7 @@ class ChamadoController extends BaseController
         }
 
         $chamadoAtual = $this->chamadoModel->buscarPorId((int) $id);
-        if (!$chamadoAtual) {
-            $_SESSION['flash_mensagem'] = 'Chamado técnico não encontrado.';
-            $this->redirecionar('?url=chamado/index');
-        }
-
-        if ($chamadoAtual['status'] === 'Concluido' && $chamadoAtual['prioridade'] !== $prioridade) {
+        if ($chamadoAtual && $chamadoAtual['status'] === 'Concluido' && $chamadoAtual['prioridade'] !== $prioridade) {
             $_SESSION['flash_erros'] = ['Não é permitido alterar a prioridade de um chamado já concluído.'];
             $this->redirecionar("?url=chamado/editar/{$id}");
         }
@@ -218,6 +158,13 @@ class ChamadoController extends BaseController
 
     public function excluir(string $id = '0'): void
     {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit('Método HTTP não permitido.');
+        }
+
+        $this->validarCsrf();
+
         $idRecebido = $_POST['id'] ?? $id;
         $idInt = (int) $idRecebido;
 

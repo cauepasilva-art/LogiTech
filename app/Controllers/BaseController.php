@@ -3,20 +3,13 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use RuntimeException;
+use App\Views\View;
 
 abstract class BaseController
 {
     protected function render(string $view, array $dados = []): void
     {
-        $caminhoView = __DIR__ . '/../Views/' . ltrim($view, '/') . '.php';
-
-        if (!file_exists($caminhoView)) {
-            throw new RuntimeException("View não encontrada: {$view}");
-        }
-
-        extract($dados, EXTR_SKIP);
-        require $caminhoView;
+        View::render($view, $dados);
     }
 
     protected function redirect(string $url): void
@@ -36,5 +29,16 @@ abstract class BaseController
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         exit;
+    }
+
+    protected function validarCsrf(): void
+    {
+        $tokenEnviado = $_POST['csrf_token'] ?? '';
+        $tokenSessao = $_SESSION['csrf_token'] ?? '';
+
+        if (empty($tokenEnviado) || empty($tokenSessao) || !hash_equals($tokenSessao, $tokenEnviado)) {
+            http_response_code(403);
+            exit('Erro 403: Falha na validação de segurança (Token CSRF inválido ou expirado).');
+        }
     }
 }
