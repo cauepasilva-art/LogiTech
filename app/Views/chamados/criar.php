@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use App\Views\View;
+use App\Core\View;
 ?>
 <h1>Novo Chamado Técnico</h1>
 

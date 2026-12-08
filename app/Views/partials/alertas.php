@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use App\Views\View;
+use App\Core\View;
 ?>
 <?php if (!empty($mensagem)): ?>
     <div class="alert-success"><?= View::escapar($mensagem) ?></div>

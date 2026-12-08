@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use App\Views\View;
+use App\Core\View;
 ?>
 <h1>Chamados Técnicos</h1>
 

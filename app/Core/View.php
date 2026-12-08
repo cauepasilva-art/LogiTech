@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Views;
+namespace App\Core;
 
 use RuntimeException;
 
@@ -30,7 +30,7 @@ class View
 
     public static function render(string $view, array $dados = []): void
     {
-        $caminhoView = __DIR__ . '/' . ltrim($view, '/') . '.php';
+        $caminhoView = __DIR__ . '/../Views/' . ltrim($view, '/') . '.php';
 
         if (!file_exists($caminhoView)) {
             throw new RuntimeException("View não encontrada: {$view}");
